@@ -114,12 +114,15 @@ app.get('/', (req: Request, res: Response) => {
     const sequences = configs;
 
     // Build button HTML
-    const buttons = sequences.map((btnCfg) => {
+    const buttons = sequences.map((btnCfg, idx) => {
         const seqName = String(btnCfg.name)
         const title = String(btnCfg.title) || seqName
         const type = btnCfg.type || 'sequence'
-        return `<button class="tile" data-name="${seqName}" data-type="${type}" data-color="${btnCfg.color}">
-    <div>${title}</div><div class="seq-name">${seqName}</div>
+        const hitAttr = btnCfg.hit ? ` data-hit="${String(btnCfg.hit)}"` : ''
+        const nr = type === 'stop' ? '' : `<span class="nr">${idx + 1}</span>`
+        const sub = type === 'ableton' ? 'Ableton' : (btnCfg.hit ? `${seqName} · ${btnCfg.hit}` : seqName)
+        return `<button class="tile${type === 'ableton' ? ' ableton' : ''}${type === 'stop' ? ' stoptile' : ''}" data-name="${seqName}" data-type="${type}"${btnCfg.color ? ` data-color="${btnCfg.color}"` : ''}${hitAttr}>
+    ${nr}<div>${title}</div><div class="seq-name">${sub}</div>
 </button>`
     }).join('')
 
@@ -133,22 +136,29 @@ app.get('/', (req: Request, res: Response) => {
       html, body { height: 100%; }
       body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', Arial, sans-serif; background: #111; color: #eee; -webkit-text-size-adjust: 100%; }
       .wrap { min-height: 100vh; max-height: 100vh; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
-      .grid { padding: 0.75rem; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-align-content: stretch; align-content: stretch; margin: -0.375rem; }
-      .tile { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: calc(25% - 0.75rem); height: calc((100vh - 4rem) / 3); margin: 0.375rem; border: none; border-radius: 12px; background: #2a2a2a; color: #fff; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: rgba(0,0,0,0); box-shadow: 0 2px 6px rgba(0,0,0,0.4); -webkit-transition: background-color 80ms ease-out, -webkit-transform 80ms ease-out; transition: background-color 80ms ease-out, transform 80ms ease-out; -webkit-appearance: none; }
-      .tile:active { -webkit-transform: scale(0.98); transform: scale(0.98); background: #333; }
-      .tile div { font-size: 4.2vw; font-weight: 600; letter-spacing: 0.5px; text-align: center; padding: 0 0.5rem; }
-      .tile div.seq-name { opacity: 0.75; font-size: 1.5vw; font-weight: 300; letter-spacing: 0.5px; text-align: center; padding: 0 0.5rem; }
-      /* Small devices: ensure readable text */
-      @media (max-width: 480px) {
-        .tile div { font-size: 1.25rem; }
-        .tile div.seq-name { font-size: 1rem; }
-      }
-      /* Landscape adjustments */
-      @media (orientation: landscape) {
-        .tile { height: calc((100vh - 4rem) / 3); }
-      }
+      .grid { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-align-content: flex-start; align-content: flex-start; padding: 0.45rem; -webkit-flex: 1; flex: 1; }
+      .tile { position: relative; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: calc(16.666% - 0.6rem); height: calc((100vh - 10.5rem) / 4); margin: 0.3rem; border: none; border-radius: 12px; background: #2a2a2a; color: #fff; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-appearance: none; -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-tap-highlight-color: rgba(0,0,0,0); touch-action: manipulation; box-shadow: 0 2px 6px rgba(0,0,0,0.4); -webkit-transition: -webkit-transform 80ms ease-out; transition: transform 80ms ease-out; }
+      .tile:active { -webkit-transform: scale(0.98); transform: scale(0.98); }
+      .tile div { font-size: 2.2vw; font-weight: 600; letter-spacing: 0.5px; text-align: center; padding: 0 0.5rem; }
+      .tile div.seq-name { opacity: 0.7; margin-top: 0.3rem; font-size: 1.1vw; font-weight: 300; letter-spacing: 0.5px; text-align: center; padding: 0 0.5rem; }
       .status { padding: 0.5rem; text-align: center; min-height: 2rem; color: #7bd88f; }
       .error { color: #ff7b7b; }
+      .tile .nr { position: absolute; top: 0.4rem; left: 0.55rem; font-size: 0.9rem; font-weight: 700; opacity: 0.8; }
+      .tile.armed { outline: 6px solid #fff; outline-offset: -6px; }
+      .tile.armed::after { content: 'KLAR'; position: absolute; top: 0.4rem; right: 0.55rem; font-size: 0.75rem; font-weight: 800; background: #fff; color: #111; border-radius: 4px; padding: 0.05rem 0.35rem; }
+      .tile.running { box-shadow: 0 0 0 5px #7bd88f inset, 0 0 18px rgba(123,216,143,0.6); }
+      .tile.running::after { content: 'KØRER'; position: absolute; top: 0.4rem; right: 0.55rem; font-size: 0.75rem; font-weight: 800; background: #7bd88f; color: #111; border-radius: 4px; padding: 0.05rem 0.35rem; }
+      .tile.ableton { opacity: 0.45; border: 2px dashed rgba(255,255,255,0.6); cursor: default; }
+      .tile.stoptile { background: #3a0d0d !important; border: 2px solid #ff5b5b; }
+      .status { font-size: 1.05rem; }
+      .bar { display: -webkit-flex; display: flex; padding: 0 0.45rem 0.45rem; }
+      .bar button { -webkit-flex: 1; flex: 1; margin: 0 0.3rem; -webkit-appearance: none; }
+      .bar #goBtn { -webkit-flex: 2; flex: 2; }
+      .bar button { border: none; border-radius: 12px; font-size: 3vw; font-weight: 700; padding: 1.1rem; color: #fff; touch-action: manipulation; }
+      .bar button:active { -webkit-filter: brightness(1.3); filter: brightness(1.3); }
+      #goBtn { background: #2e7d32; }
+      #hitBtn { background: #555; }
+      #modeBtn { background: #333; }
     </style>
   </head>
   <body>
@@ -160,10 +170,16 @@ app.get('/', (req: Request, res: Response) => {
 <!--        <button class="tile" data-slot="3"><span>On</span></button>-->
 <!--        <button class="tile" data-slot="4"><span>Off</span></button>-->
       </main>
+      <div class="bar">
+        <button id="hitBtn">Hit</button>
+        <button id="goBtn">GO</button>
+        <button id="modeBtn">Tryk = klargør</button>
+      </div>
       <div id="status" class="status" aria-live="polite"></div>
     </div>
 
     <script>
+      var PEDAL = ${JSON.stringify(config.pedal)};
       (function() {
         var statusEl = document.getElementById('status');
         function setStatus(text, isError) {
@@ -183,8 +199,7 @@ app.get('/', (req: Request, res: Response) => {
 
         function setTileColors(btn) {
             if (btn.hasAttribute('data-color')) {
-                var c = btn.getAttribute('data-color');
-                btn.style.background = c;
+                btn.style.background = btn.getAttribute('data-color');
                 btn.style.color = '#fff';
                 return;
             }
@@ -198,20 +213,16 @@ app.get('/', (req: Request, res: Response) => {
           var fg = light > 55 ? '#111' : '#fff';
           btn.style.background = bg;
           btn.style.color = fg;
-          // store for active state handlers
-          try { btn.setAttribute('data-bg', bg); btn.setAttribute('data-bg-active', bgActive); } catch (_e) {}
           // Improve focus visibility on keyboards (not common on iPad, but safe)
           btn.style.outlineColor = fg === '#fff' ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.6)';
         }
 
+        // iOS 9: ingen fetch, så brug XMLHttpRequest
         function post(url, onDone) {
           var xhr = new XMLHttpRequest();
           xhr.open('POST', url, true);
           xhr.onreadystatechange = function() {
-            if (xhr.readyState === 4) {
-              var ok = xhr.status >= 200 && xhr.status < 300;
-              onDone(ok, xhr);
-            }
+            if (xhr.readyState === 4) onDone(xhr.status >= 200 && xhr.status < 300, xhr);
           };
           try { xhr.send(null); } catch (_e) { onDone(false, { status: 0 }); }
         }
@@ -238,7 +249,7 @@ app.get('/', (req: Request, res: Response) => {
           setStatus('Starting "' + type + ' ' + name + '" ...');
           btn.disabled = true;
           post(url, function(ok, xhr){
-            if (ok) setStatus('Started: ' + name); else setStatus('Failed: HTTP ' + (xhr && xhr.status), true);
+            if (ok) showState(); else setStatus('Failed: HTTP ' + (xhr && xhr.status), true);
             btn.disabled = false;
           });
         }
@@ -255,15 +266,61 @@ app.get('/', (req: Request, res: Response) => {
           });
         }
 
-        function onPress(e){
-          var b = e.currentTarget;
-          var bgA = b.getAttribute('data-bg-active');
-          if (bgA) b.style.background = bgA;
+        // --- Cueliste: tryk på en knap for at klargøre den, GO (pedal) starter den ---
+        var tiles = Array.prototype.slice.call(document.querySelectorAll('.tile[data-name]'));
+        var armed = null, running = null;
+        var armMode = true; // true: tryk klargør, false: tryk starter med det samme
+        var modeBtn = document.getElementById('modeBtn');
+
+        function isCue(btn) {
+          var t = btn.getAttribute('data-type') || 'sequence';
+          return t === 'playlist' || t === 'sequence';
         }
-        function onRelease(e){
-          var b = e.currentTarget;
-          var bg = b.getAttribute('data-bg');
-          if (bg) b.style.background = bg;
+        function arm(btn) {
+          if (armed) armed.classList.remove('armed');
+          armed = btn;
+          if (armed) armed.classList.add('armed');
+          showState();
+        }
+        function title(btn) { return btn ? btn.querySelector('div').textContent : '–'; }
+        function showState() {
+          var h = (running && running.getAttribute('data-hit')) || PEDAL.hitEffect;
+          setStatus('Kører: ' + title(running) + '   •   Klar: ' + title(armed) + '   •   Hit: ' + (h || '–'));
+        }
+        function fire(btn) {
+          handleClick({ currentTarget: btn });
+          if (isCue(btn)) {
+            if (running) running.classList.remove('running');
+            running = btn; running.classList.add('running');
+            showState();
+          }
+        }
+        function fireCue(btn) {
+          // Samme loop kører allerede (fx hvid → hvid): genstart ikke, flyt bare markeringen
+          if (running && isCue(btn) && running.getAttribute('data-name') === btn.getAttribute('data-name')) {
+            running.classList.remove('running');
+            running = btn; running.classList.add('running');
+            showState();
+            return;
+          }
+          fire(btn);
+        }
+        function go() {
+          if (!armed) { setStatus('Intet klargjort', true); return; }
+          var btn = armed;
+          fireCue(btn);
+          // Klargør næste cue i listen automatisk
+          var i = tiles.indexOf(btn), next = null;
+          for (var j = i + 1; j < tiles.length; j++) { if (isCue(tiles[j])) { next = tiles[j]; break; } }
+          arm(next);
+        }
+        function hit() {
+          // Brug hittet der passer til den loop, der kører; ellers standard-hittet
+          var effect = (running && running.getAttribute('data-hit')) || PEDAL.hitEffect;
+          if (!effect) return;
+          post('/api/command/' + encodeURIComponent('FSEQ Effect Start') + '/' + encodeURIComponent(effect), function(ok, xhr){
+            if (!ok) setStatus('Hit fejlede: HTTP ' + (xhr && xhr.status), true);
+          });
         }
 
         Array.prototype.forEach.call(document.querySelectorAll('.tile'), function(btn){
@@ -272,20 +329,39 @@ app.get('/', (req: Request, res: Response) => {
             }
             if (btn.hasAttribute('data-name')) {
               setTileColors(btn);
-              btn.addEventListener('click', handleClick, false);
+              btn.addEventListener('click', function(e) {
+                if (btn.getAttribute('data-type') === 'ableton') { setStatus(title(btn) + ' startes fra Ableton'); return; }
+                // Effekter og stop affyres altid med det samme
+                if (armMode && isCue(btn)) arm(btn); else if (isCue(btn)) fireCue(btn); else fire(btn);
+              }, false);
             }
-            // Simulate :active background color without CSS variables
-            btn.addEventListener('touchstart', onPress, false);
-            btn.addEventListener('mousedown', onPress, false);
-            btn.addEventListener('touchend', onRelease, false);
-            btn.addEventListener('touchcancel', onRelease, false);
-            btn.addEventListener('mouseup', onRelease, false);
-            btn.addEventListener('mouseleave', onRelease, false);
         });
+        document.getElementById('goBtn').addEventListener('click', go, false);
+        document.getElementById('hitBtn').addEventListener('click', hit, false);
+        modeBtn.addEventListener('click', function() {
+          armMode = !armMode;
+          modeBtn.textContent = armMode ? 'Tryk = klargør' : 'Tryk = start';
+        }, false);
+        // Bluetooth-pedal (sidevender) sender tastetryk.
+        // iOS 9 kender ikke e.key, så oversæt keyCode til samme navne
+        var KEYCODES = { 13: 'Enter', 32: ' ', 33: 'PageUp', 34: 'PageDown', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 70: 'f', 74: 'j' };
+        var OLDNAMES = { Left: 'ArrowLeft', Right: 'ArrowRight', Up: 'ArrowUp', Down: 'ArrowDown', Spacebar: ' ' };
+        function keyName(e) {
+          var k = e.key;
+          if (k && k !== 'Unidentified') return OLDNAMES[k] || k;
+          return KEYCODES[e.keyCode || e.which] || '';
+        }
+        document.addEventListener('keydown', function(e) {
+          if (e.repeat) return;
+          var k = keyName(e);
+          if (PEDAL.goKeys.indexOf(k) >= 0) { e.preventDefault(); go(); }
+          else if (PEDAL.hitKeys.indexOf(k) >= 0) { e.preventDefault(); hit(); }
+        }, false);
+        arm(tiles.filter(isCue)[0] || null);
       })();
     </script>
   </body>
-</html>`)
+ </html>`)
 })
 
 // All requests must be authenticated
