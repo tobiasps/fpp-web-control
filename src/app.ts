@@ -102,12 +102,15 @@ app.get('/', (req: Request, res: Response) => {
     const sequences = configs;
 
     // Build button HTML
-    const buttons = sequences.map((btnCfg) => {
+    const buttons = sequences.map((btnCfg, idx) => {
         const seqName = String(btnCfg.name)
         const title = String(btnCfg.title) || seqName
         const type = btnCfg.type || 'sequence'
-        return `<button class="tile" data-name="${seqName}" data-type="${type}" data-color="${btnCfg.color}">
-    <div>${title}</div><div class="seq-name">${seqName}</div>
+        const hitAttr = (btnCfg.hit ? ` data-hit="${String(btnCfg.hit)}"` : '') + (btnCfg.outro ? ` data-outro="${String(btnCfg.outro)}"` : '') + (btnCfg.fallback ? ` data-fallback="${String(btnCfg.fallback)}"` : '')
+        const nr = type === 'stop' ? '' : `<span class="nr">${idx + 1}</span>`
+        const sub = type === 'ableton' ? 'Ableton' : (btnCfg.hit ? `${seqName} · ${btnCfg.hit}` : seqName)
+        return `<button class="tile${type === 'ableton' ? ' ableton' : ''}${type === 'stop' ? ' stoptile' : ''}" data-name="${seqName}" data-type="${type}"${btnCfg.color ? ` data-color="${btnCfg.color}"` : ''}${hitAttr}>
+    ${nr}<div>${title}</div><div class="seq-name">${sub}</div>
 </button>`
     }).join('')
 
@@ -121,14 +124,34 @@ app.get('/', (req: Request, res: Response) => {
       :root { color-scheme: light dark; }
       html, body { height: 100%; }
       body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', Arial, sans-serif; background: #111; color: #eee; }
-      .wrap { min-height: 100vh; max-height: 100vh; display: grid; grid-template-rows: 1fr auto; }
-      .grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 1fr); gap: 0.75rem; padding: 0.75rem; }
-      .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; border: none; border-radius: 12px; background: var(--bg, #2a2a2a); color: var(--fg, #fff); cursor: pointer; user-select: none; -webkit-tap-highlight-color: rgba(0,0,0,0); touch-action: manipulation; box-shadow: 0 2px 6px rgba(0,0,0,0.4); transition: background-color 80ms ease-out, transform 80ms ease-out; }
+      .wrap { min-height: 100vh; max-height: 100vh; display: grid; grid-template-rows: 1fr auto auto; }
+      .grid { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 1fr; gap: 0.6rem; padding: 0.75rem; min-height: 0; }
+      .tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; border: none; border-radius: 12px; background: var(--bg, #2a2a2a); color: var(--fg, #fff); cursor: pointer; user-select: none; -webkit-tap-highlight-color: rgba(0,0,0,0); touch-action: manipulation; box-shadow: 0 2px 6px rgba(0,0,0,0.4); transition: background-color 80ms ease-out, transform 80ms ease-out; }
       .tile:active { transform: scale(0.98); background: var(--bg-active, #333); }
-      .tile div { font-size: clamp(1rem, 4.2vw, 2rem); font-weight: 600; letter-spacing: 0.5px; text-align: center; padding: 0 0.5rem; }
-      .tile div.seq-name { opacity: 0.75; font-size: clamp(1rem, 1.5vw, 2rem); font-weight: 300; letter-spacing: 0.5px; text-align: center; padding: 0 0.5rem; }
+      .tile div { font-size: clamp(0.9rem, 2.3vw, 1.5rem); font-weight: 600; letter-spacing: 0.5px; text-align: center; padding: 0 0.5rem; }
+      .tile div.seq-name { opacity: 0.7; margin-top: 0.3rem; font-size: clamp(0.6rem, 1vw, 0.85rem); font-weight: 300; letter-spacing: 0.5px; text-align: center; padding: 0 0.5rem; }
       .status { padding: 0.5rem; text-align: center; min-height: 2rem; color: #7bd88f; }
       .error { color: #ff7b7b; }
+      .tile .nr { position: absolute; top: 0.4rem; left: 0.55rem; font-size: 0.9rem; font-weight: 700; opacity: 0.8; }
+      .tile.armed { outline: 6px solid #fff; outline-offset: -6px; }
+      .tile.armed::after { content: 'KLAR'; position: absolute; top: 0.4rem; right: 0.55rem; font-size: 0.75rem; font-weight: 800; background: #fff; color: #111; border-radius: 4px; padding: 0.05rem 0.35rem; }
+      .tile.running { box-shadow: 0 0 0 5px #7bd88f inset, 0 0 18px rgba(123,216,143,0.6); }
+      .tile.running::after { content: 'KØRER'; position: absolute; top: 0.4rem; right: 0.55rem; font-size: 0.75rem; font-weight: 800; background: #7bd88f; color: #111; border-radius: 4px; padding: 0.05rem 0.35rem; }
+      .tile.armed.armed-outro { outline-style: dashed; }
+      .tile.armed.armed-outro::after { content: 'NÆSTE: OUTRO'; background: #f0c040; }
+      .tile.ableton { opacity: 0.45; border: 2px dashed rgba(255,255,255,0.6); cursor: default; }
+      .tile.stoptile { background: #3a0d0d !important; border: 2px solid #ff5b5b; }
+      .status { font-size: 1.05rem; }
+      .bar { display: grid; grid-template-columns: 1fr 1fr 2fr 1fr 0.6fr; gap: 0.75rem; padding: 0 0.75rem 0.75rem; }
+      .bar button { border: none; border-radius: 12px; font-size: clamp(1rem, 3vw, 1.6rem); font-weight: 700; padding: 1.1rem; color: #fff; touch-action: manipulation; }
+      .bar button:active { filter: brightness(1.3); }
+      #goBtn { background: #2e7d32; }
+      .bar button small { display: block; font-size: 0.75em; font-weight: 600; margin-top: 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #goBtn small { font-size: 0.85em; color: #fff; }
+      #hitBtn { background: #555; }
+      #outroBtn { background: #6b5a2a; }
+      #modeBtn { background: #333; }
+      #checkBtn { background: #24425e; }
       @media (orientation: landscape) {
         .grid { gap: 0.6rem; }
         .tile span { font-size: clamp(0.9rem, 3.2vh, 1.6rem); }
@@ -144,10 +167,18 @@ app.get('/', (req: Request, res: Response) => {
 <!--        <button class="tile" data-slot="3"><span>On</span></button>-->
 <!--        <button class="tile" data-slot="4"><span>Off</span></button>-->
       </main>
+      <div class="bar">
+        <button id="hitBtn">Hit</button>
+        <button id="outroBtn">Outro → hvid</button>
+        <button id="goBtn">GO</button>
+        <button id="modeBtn">Tryk = klargør</button>
+        <button id="checkBtn">Tjek</button>
+      </div>
       <div id="status" class="status" aria-live="polite"></div>
     </div>
 
     <script>
+      var PEDAL = ${JSON.stringify(config.pedal)};
       (function() {
         var statusEl = document.getElementById('status');
         function setStatus(text, isError) {
@@ -208,7 +239,7 @@ app.get('/', (req: Request, res: Response) => {
           btn.disabled = true;
           fetch(url, { method: 'POST' })
             .then(function(resp){ if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.text(); })
-            .then(function(){ setStatus('Started: ' + name); })
+            .then(function(){ showState(); })
             .catch(function(err){ setStatus('Failed: ' + err.message, true); })
             .finally(function(){ btn.disabled = false; });
         }
@@ -227,19 +258,192 @@ app.get('/', (req: Request, res: Response) => {
             .finally(function(){ btn.disabled = false; });
         }
 
+        // --- Cueliste: højre pedal (GO) går trin for trin gennem sætlisten.
+        // Et nummer med outro giver to trin: start loop, derefter outro (→ hvidt pause-logo).
+        var tiles = Array.prototype.slice.call(document.querySelectorAll('.tile[data-name]'));
+        var running = null, armedCue = null;
+        var outroOn = false; // outro kører: logoet er (på vej) over i hvidt pause-logo
+        var armMode = true; // true: tryk klargør, false: tryk starter med det samme
+        var modeBtn = document.getElementById('modeBtn');
+
+        function type(btn) { return btn.getAttribute('data-type') || 'sequence'; }
+        function isCue(btn) { var t = type(btn); return t === 'playlist' || t === 'sequence'; }
+        // Byg cuelisten: [{tile, outro:false|true}]
+        var cues = [];
+        tiles.forEach(function(t) {
+          if (isCue(t)) cues.push({ tile: t, outro: false });
+          if (t.getAttribute('data-outro') && (isCue(t) || type(t) === 'ableton')) cues.push({ tile: t, outro: true });
+        });
+        function title(btn) { return btn ? btn.querySelector('div').textContent : '–'; }
+        function cueTitle(c) { return c ? title(c.tile) + (c.outro ? ' – outro' : '') : '–'; }
+        function arm(c) {
+          tiles.forEach(function(t){ t.classList.remove('armed'); t.classList.remove('armed-outro'); });
+          armedCue = c || null;
+          if (armedCue) { armedCue.tile.classList.add('armed'); if (armedCue.outro) armedCue.tile.classList.add('armed-outro'); }
+          showState();
+        }
+        function showState() {
+          var h = ((!outroOn && running && running.getAttribute('data-hit')) || PEDAL.hitEffect) + ((PEDAL.hitVariants || [''])[hitNr % (PEDAL.hitVariants || ['']).length] || '');
+          setStatus('Kører: ' + (outroOn ? 'Outro → hvid' : title(running)) + '   •   Klar: ' + cueTitle(armedCue) + '   •   Hit: ' + (h || '–'));
+          // Stort på knapperne, så det kan læses fra scenen
+          document.getElementById('goBtn').innerHTML = 'GO <small>▸ ' + (armedCue ? cueTitle(armedCue) : 'slut') + '</small>';
+          var hv = /_Vinge$/.test(h) ? 'Vingeslag' : (/_Blinder$/.test(h) ? 'Blinder' : 'Shockwave');
+          document.getElementById('hitBtn').innerHTML = 'Hit <small>▸ ' + hv + '</small>';
+        }
+        function setRunning(btn) {
+          if (running) running.classList.remove('running');
+          running = btn; if (running) running.classList.add('running');
+        }
+        function fire(btn) {
+          handleClick({ currentTarget: btn });
+          if (isCue(btn)) { outroOn = false; setRunning(btn); showState(); }
+        }
+        function fireCue(btn) {
+          var same = running && running.getAttribute('data-name') === btn.getAttribute('data-name');
+          // Efter en outro kører hvidt allerede: en hvid cue skal ikke genstarte det, kun markeres KØRER
+          if (outroOn && btn.getAttribute('data-name') === 'LOOP_Hvid') same = true;
+          if (same && isCue(btn)) { outroOn = false; setRunning(btn); showState(); return; }
+          fire(btn);
+        }
+        function startOutro(pl, fromTile) {
+          fetch('/api/playlist/' + encodeURIComponent(pl) + '/start', { method: 'POST' })
+            .then(function(resp){ if (!resp.ok) throw new Error('HTTP ' + resp.status); })
+            .catch(function(err){ setStatus('Outro fejlede: ' + err.message, true); });
+          setRunning(fromTile || null); if (running) running.classList.remove('running');
+          running = null;
+          // FX_Outro_Sort toner ud til sort (fx før Gulvet): så er logoet ikke hvidt bagefter
+          outroOn = pl !== 'FX_Outro_Sort';
+          showState();
+          if (!outroOn) setStatus('Outro → sort   •   Klar: ' + cueTitle(armedCue));
+        }
+        function nextCue(c) {
+          var i = cues.indexOf(c);
+          return i >= 0 && i + 1 < cues.length ? cues[i + 1] : null;
+        }
+        function go() {
+          if (!armedCue) { setStatus('Intet klargjort', true); return; }
+          var c = armedCue;
+          if (c.outro) startOutro(c.tile.getAttribute('data-outro'), c.tile);
+          else fireCue(c.tile);
+          arm(nextCue(c));
+        }
+        function hit() {
+          // Brug hittet der passer til den loop, der kører; ellers standard-hittet
+          var effect = (!outroOn && running && running.getAttribute('data-hit')) || PEDAL.hitEffect;
+          if (!effect) return;
+          // Skift mellem shockwave, vingeslag og blinder for hvert tryk
+          var v = PEDAL.hitVariants || [''];
+          effect += v[hitNr++ % v.length];
+          showState();
+          fetch('/api/command/' + encodeURIComponent('FSEQ Effect Start') + '/' + encodeURIComponent(effect), { method: 'POST' })
+            .catch(function(err){ setStatus('Hit fejlede: ' + err.message, true); });
+        }
+        function outro() {
+          // Outro-knappen på skærmen: brug den klargjorte outro, ellers den kørende loops
+          if (armedCue && armedCue.outro) { go(); return; }
+          if (outroOn || !running || running.getAttribute('data-name') === 'LOOP_Hvid') { setStatus('Logoet er allerede hvidt'); return; }
+          var rn = running.getAttribute('data-name') || '';
+          var pl = running.getAttribute('data-outro') || (rn.indexOf('LOOP_') === 0 ? 'FX_Outro_' + rn.substring(5) : 'LOOP_Hvid');
+          startOutro(pl, running);
+        }
+        // Nødstart for Ableton-numre: hvis MIDI-triggeren svigter, start en farve-loop i stedet (tryk to gange)
+        var hitNr = 0;
+        var pendingFallback = null, pendingTimer = null;
+        function fallback(btn) {
+          var fb = btn.getAttribute('data-fallback');
+          if (!fb) { setStatus(title(btn) + ' startes fra Ableton'); return; }
+          if (pendingFallback !== btn) {
+            pendingFallback = btn; clearTimeout(pendingTimer);
+            pendingTimer = setTimeout(function(){ pendingFallback = null; showState(); }, 2500);
+            setStatus(title(btn) + ' startes fra Ableton. Tryk igen for nødstart af ' + fb, true);
+            return;
+          }
+          pendingFallback = null; clearTimeout(pendingTimer);
+          fetch('/api/playlist/' + encodeURIComponent(fb) + '/start', { method: 'POST' })
+            .catch(function(err){ setStatus('Nødstart fejlede: ' + err.message, true); });
+          outroOn = false; setRunning(btn);
+          // Næste trin: nummerets outro hvis det har en, ellers næste nummer
+          var oc = null; cues.forEach(function(c){ if (c.tile === btn && c.outro) oc = c; });
+          if (oc) arm(oc);
+          else { var i = tiles.indexOf(btn), n = null; cues.forEach(function(c){ if (!n && tiles.indexOf(c.tile) > i) n = c; }); arm(n); }
+          setStatus('NØDSTART: ' + fb + ' kører i stedet for ' + title(btn), true);
+        }
+        // Tjek at alle playlists og sekvenser findes på FPP
+        function check() {
+          setStatus('Tjekker FPP ...');
+          fetch('/api/check').then(function(r){ return r.json(); }).then(function(j) {
+            if (j.error) { setStatus('Tjek fejlede: ' + j.error, true); return; }
+            var miss = [];
+            if (j.missingPlaylists.length) miss.push('Playlists mangler: ' + j.missingPlaylists.join(', '));
+            if (j.missingSequences.length) miss.push('Sekvenser (.fseq) mangler: ' + j.missingSequences.join(', '));
+            if (miss.length) setStatus(miss.join('   •   '), true);
+            else setStatus('Alt OK: ' + j.playlists + ' playlists og ' + j.sequences + ' hits/sekvenser fundet på FPP');
+          }).catch(function(err){ setStatus('Tjek fejlede: ' + err.message, true); });
+        }
+
         Array.prototype.forEach.call(document.querySelectorAll('.tile'), function(btn){
             if (btn.hasAttribute('data-slot')) {
-              btn.addEventListener('click', handleCommandClick, { passive: true });  
-            } 
+              btn.addEventListener('click', handleCommandClick, { passive: true });
+            }
             if (btn.hasAttribute('data-name')) {
               setTileColors(btn);
-              btn.addEventListener('click', handleClick, { passive: true });
+              btn.addEventListener('click', function(e) {
+                if (type(btn) === 'ableton') { fallback(btn); return; }
+                // Effekter og stop affyres altid med det samme
+                if (!isCue(btn)) { fire(btn); return; }
+                if (armMode) { var c = null; cues.forEach(function(x){ if (!c && x.tile === btn && !x.outro) c = x; }); arm(c); }
+                else fireCue(btn);
+              }, { passive: true });
             }
         });
+        document.getElementById('goBtn').addEventListener('click', go);
+        document.getElementById('hitBtn').addEventListener('click', hit);
+        document.getElementById('outroBtn').addEventListener('click', outro);
+        document.getElementById('checkBtn').addEventListener('click', check);
+        modeBtn.addEventListener('click', function() {
+          armMode = !armMode;
+          modeBtn.textContent = armMode ? 'Tryk = klargør' : 'Tryk = start';
+        });
+        // Bluetooth-pedal (sidevender) sender tastetryk
+        document.addEventListener('keydown', function(e) {
+          if (e.repeat) return;
+          if (PEDAL.goKeys.indexOf(e.key) >= 0) { e.preventDefault(); go(); }
+          else if (PEDAL.hitKeys.indexOf(e.key) >= 0) { e.preventDefault(); hit(); }
+          else if (PEDAL.outroKeys.indexOf(e.key) >= 0) { e.preventDefault(); outro(); }
+        });
+        arm(cues[0] || null);
       })();
     </script>
   </body>
  </html>`)
+})
+
+// Tjek at alle playlists (loops, outroer, nødstarter) og hit-sekvenser findes på FPP
+app.get('/api/check', async (req: Request, res: Response) => {
+    try {
+        const needPl = new Set<string>(['LOOP_Hvid'])
+        const needSeq = new Set<string>(config.pedal.hitVariants.map(v => config.pedal.hitEffect + v))
+        for (const b of config.sequences) {
+            if (b.type === 'playlist') needPl.add(b.name)
+            if (b.outro) needPl.add(b.outro)
+            if (b.fallback) needPl.add(b.fallback)
+            if (b.hit) for (const v of config.pedal.hitVariants) needSeq.add(b.hit + v)
+        }
+        const get = async (path: string) => {
+            const r = await fetch(`${config.FPPUrl}${path}`, { signal: AbortSignal.timeout(5000) })
+            if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`)
+            return await r.json() as unknown[]
+        }
+        const pls = (await get('/api/playlists')).map(String)
+        const seqs = (await get('/api/sequence')).map(x => String(x).replace(/\.fseq$/i, ''))
+        res.json({
+            playlists: pls.length, sequences: seqs.length,
+            missingPlaylists: [...needPl].filter(n => !pls.includes(n)),
+            missingSequences: [...needSeq].filter(n => !seqs.includes(n)),
+        })
+    } catch (err: any) {
+        res.json({ error: err?.message || String(err) })
+    }
 })
 
 // All requests must be authenticated
